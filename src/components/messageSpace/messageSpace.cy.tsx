@@ -258,7 +258,8 @@ describe('MessageSpace Component', () => {
       `scrolls to bottom when "Go to bottom" button is clicked on ${viewport} screen`,
       { visibilityStrategy: 'legacy' },
       () => {
-        const waitTime = 500
+        // The button returns once scrolling has settled.
+        const waitTime = 1000
 
         const mockWsClient = {
           send: cy.stub(),
@@ -290,6 +291,53 @@ describe('MessageSpace Component', () => {
             cy.contains('message 3').should('be.visible')
           })
         })
+      }
+    )
+
+    it(
+      `keeps the scroll button compact until a message arrives below on ${viewport} screen`,
+      { visibilityStrategy: 'legacy' },
+      () => {
+        let deliver: (message: Message) => void = () => undefined
+        const mockWsClient = {
+          send: cy.stub(),
+          close: cy.stub(),
+          reconnect: cy.stub(),
+          onReceive: (handler: (message: Message) => void) => {
+            deliver = handler
+          },
+        }
+        const scrollButton = '[data-cy=scroll-down-button]'
+
+        cy.viewport(viewport)
+        cy.mount(
+          <div style={{ height: '200px', display: 'flex' }}>
+            <MessageSpace
+              ws={mockWsClient}
+              sender={testUser}
+              receivedMessages={messages}
+              supportedElements={supportedElements}
+            />
+          </div>
+        )
+
+        cy.get(messageContainer).scrollTo('top', { duration: 300 })
+        cy.get(scrollButton)
+          .should('be.visible')
+          .and('have.attr', 'aria-label', 'Scroll down')
+          .and('not.contain', 'New messages')
+
+        cy.then(() =>
+          deliver({
+            ...messages[1],
+            id: getUUID(),
+            timestamp: '2024-01-03T00:00:00.000Z',
+            data: { text: 'A message below' },
+          })
+        )
+        cy.get(scrollButton).should('contain', 'New messages').realClick()
+        cy.contains('A message below').should('be.visible')
+        cy.get(scrollButton).should('not.exist')
       }
     )
 

@@ -21,8 +21,10 @@ export interface MessageSpaceProps extends MessageContainerProps {
   supportedElements: ComponentMap
   /** Messages received before the component was mounted. These messages are rendered along with new messages received from the websocket. */
   receivedMessages?: Message[]
-  /** Text label for scroll down button. Default value is 'scroll down'. */
+  /** Accessible label for the scroll down button. Default value is 'Scroll down'. */
   scrollDownLabel?: string
+  /** Text shown on the scroll down button when messages arrive while the user is scrolled up. Default value is 'New messages'. */
+  newMessagesLabel?: string
   /** If true, disables auto-scroll functionality */
   disableAutoScroll?: boolean
   /** If true, disables the scroll down button */
@@ -59,6 +61,7 @@ function usePrevious(value: number) {
 
 export default function MessageSpace({
   scrollDownLabel = 'Scroll down',
+  newMessagesLabel = 'New messages',
   disableAutoScroll = false,
   disableScrollButton = false,
   ...props
@@ -72,6 +75,11 @@ export default function MessageSpace({
   const [isScrollButtonHidden, setIsScrollButtonHidden] =
     useState(!disableAutoScroll)
   const [areVideosLoaded, setAreVideosLoaded] = useState(false)
+  // Messages that arrived below the visible area while the user was scrolled up.
+  const [hasUnseenMessages, setHasUnseenMessages] = useState(false)
+  // The button stays out of the way while the user is scrolling.
+  const [isScrolling, setIsScrolling] = useState(false)
+  const scrollingTimeoutRef = useRef<NodeJS.Timeout>(undefined)
   const [chatMessages, setChatMessages] = useState<{
     [messageId: string]: Message[]
   }>({})
@@ -79,6 +87,7 @@ export default function MessageSpace({
   const currentMessagesLength = Object.keys(chatMessages).length
   const previousMessagesLength = usePrevious(currentMessagesLength)
   const hideScrollButtonDuration = 2000
+  const scrollSettleDuration = 600
 
   function hideScrollButton() {
     setIsScrollButtonHidden(true)
@@ -106,10 +115,33 @@ export default function MessageSpace({
       const targetBottom = lastMessage.getBoundingClientRect().bottom
       //targetBottom is slightly larger than containerBottom when it's scrolled to bottom. But the difference is always less than 1.
       const bottomDistanceTolerance = 1
-      setIsScrolledToBottom(
-        targetBottom - bottomDistanceTolerance <= containerBottom
-      )
+      const atBottom = targetBottom - bottomDistanceTolerance <= containerBottom
+      setIsScrolledToBottom(atBottom)
+      if (atBottom) {
+        setHasUnseenMessages(false)
+      }
     }
+  }
+
+  useEffect(
+    () => () => {
+      if (scrollingTimeoutRef.current) {
+        clearTimeout(scrollingTimeoutRef.current)
+      }
+    },
+    []
+  )
+
+  function handleScroll() {
+    checkIntersection()
+    setIsScrolling(true)
+    if (scrollingTimeoutRef.current) {
+      clearTimeout(scrollingTimeoutRef.current)
+    }
+    scrollingTimeoutRef.current = setTimeout(
+      () => setIsScrolling(false),
+      scrollSettleDuration
+    )
   }
 
   useEffect(() => {
@@ -118,11 +150,11 @@ export default function MessageSpace({
     if (container && (!disableScrollButton || !disableAutoScroll)) {
       checkIntersection()
 
-      container.addEventListener('scroll', checkIntersection)
+      container.addEventListener('scroll', handleScroll)
       window.addEventListener('resize', checkIntersection)
 
       return () => {
-        container.removeEventListener('scroll', checkIntersection)
+        container.removeEventListener('scroll', handleScroll)
         window.removeEventListener('resize', checkIntersection)
       }
     }
@@ -158,6 +190,8 @@ export default function MessageSpace({
     if (isScrolledToBottom && hasNewMessage && !disableAutoScroll) {
       hideScrollButton()
       scrollDown()
+    } else if (!isScrolledToBottom && hasNewMessage) {
+      setHasUnseenMessages(true)
     }
   }, [isScrolledToBottom, Object.keys(chatMessages).length, disableAutoScroll])
 
@@ -259,18 +293,27 @@ export default function MessageSpace({
         })}
         {!isScrolledToBottom &&
           !isScrollButtonHidden &&
+          !isScrolling &&
           !disableScrollButton && (
             <Chip
               data-cy="scroll-down-button"
               color="secondary"
-              className="rustic-scroll-down-button"
+              className={`rustic-scroll-down-button${
+                hasUnseenMessages ? '' : ' rustic-scroll-down-button-compact'
+              }`}
               size="medium"
               onClick={scrollDown}
+              aria-label={hasUnseenMessages ? undefined : scrollDownLabel}
+              title={hasUnseenMessages ? undefined : scrollDownLabel}
               label={
-                <>
-                  {scrollDownLabel}
+                hasUnseenMessages ? (
+                  <>
+                    {newMessagesLabel}
+                    <Icon name="arrow_downward" />
+                  </>
+                ) : (
                   <Icon name="arrow_downward" />
-                </>
+                )
               }
             />
           )}
