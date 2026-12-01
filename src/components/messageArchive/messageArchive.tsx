@@ -19,7 +19,7 @@ export interface MessageArchiveProps extends MessageContainerProps {
   supportedElements: ComponentMap
   /** A function that can be used to get the historic messages */
   getHistoricMessages: () => Promise<Message[]>
-  /** Text label for scroll down button. Default value is 'scroll down'. */
+  /** Accessible label and tooltip for the scroll down button. Default value is 'Scroll down'. */
   scrollDownLabel?: string
   /** Info message to display at the top of the message archive */
   infoMessage?: string
@@ -64,6 +64,8 @@ export default function MessageArchive({
   const timeoutRef = useRef<NodeJS.Timeout>(undefined)
 
   const [isScrolledToBottom, setIsScrolledToBottom] = useState(true)
+  const [isScrolling, setIsScrolling] = useState(false)
+  const scrollingTimeoutRef = useRef<NodeJS.Timeout>(undefined)
   const [isScrollButtonHidden, setIsScrollButtonHidden] =
     useState(!disableAutoScroll)
   const [areVideosLoaded, setAreVideosLoaded] = useState(false)
@@ -74,6 +76,8 @@ export default function MessageArchive({
   const [error, setError] = useState<string>('')
   const currentMessagesLength = Object.keys(chatMessages).length
   const hideScrollButtonDuration = 2000
+  // The button stays hidden while the list is scrolling, and returns this long after it stops.
+  const scrollSettleDuration = 600
 
   function hideScrollButton() {
     setIsScrollButtonHidden(true)
@@ -107,6 +111,30 @@ export default function MessageArchive({
         targetBottom - bottomDistanceTolerance <= containerBottom
       )
     }
+  }
+
+  useEffect(
+    () => () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current)
+      }
+      if (scrollingTimeoutRef.current) {
+        clearTimeout(scrollingTimeoutRef.current)
+      }
+    },
+    []
+  )
+
+  function handleScroll() {
+    checkIntersection()
+    setIsScrolling(true)
+    if (scrollingTimeoutRef.current) {
+      clearTimeout(scrollingTimeoutRef.current)
+    }
+    scrollingTimeoutRef.current = setTimeout(
+      () => setIsScrolling(false),
+      scrollSettleDuration
+    )
   }
 
   function scrollDown() {
@@ -157,11 +185,11 @@ export default function MessageArchive({
     if (container && (!disableScrollButton || !disableAutoScroll)) {
       checkIntersection()
 
-      container.addEventListener('scroll', checkIntersection)
+      container.addEventListener('scroll', handleScroll)
       window.addEventListener('resize', checkIntersection)
 
       return () => {
-        container.removeEventListener('scroll', checkIntersection)
+        container.removeEventListener('scroll', handleScroll)
         window.removeEventListener('resize', checkIntersection)
       }
     }
@@ -218,19 +246,17 @@ export default function MessageArchive({
           })}
           {!isScrolledToBottom &&
             !isScrollButtonHidden &&
+            !isScrolling &&
             !disableScrollButton && (
               <Chip
                 data-cy="scroll-down-button"
                 color="secondary"
-                className="rustic-scroll-down-button"
+                className="rustic-scroll-down-button rustic-scroll-down-button-compact"
                 size="medium"
                 onClick={scrollDown}
-                label={
-                  <>
-                    {scrollDownLabel}
-                    <Icon name="arrow_downward" />
-                  </>
-                }
+                aria-label={scrollDownLabel}
+                title={scrollDownLabel}
+                label={<Icon name="arrow_downward" />}
               />
             )}
         </Box>

@@ -126,7 +126,9 @@ describe('MessageArchive Component', () => {
       `scrolls to bottom when "Go to bottom" button is clicked on ${viewport} screen`,
       { visibilityStrategy: 'legacy' },
       () => {
-        const waitTime = 500
+        // The button returns once scrolling has settled.
+        const waitTime = 1000
+        const edgeTolerance = 16
 
         cy.viewport(viewport)
         cy.mount(
@@ -147,7 +149,19 @@ describe('MessageArchive Component', () => {
         cy.get(messageContainer).scrollTo('top', { duration: 500 })
         // eslint-disable-next-line cypress/no-unnecessary-waiting
         cy.wait(waitTime)
-        cy.get('[data-cy=scroll-down-button]').should('be.visible').realClick()
+        cy.get('[data-cy=scroll-down-button]')
+          .should('be.visible')
+          .and('have.attr', 'aria-label', 'Scroll down')
+          .and('not.contain.text', 'Scroll down')
+        // Docked at the right edge, not over the middle of the messages.
+        cy.get(messageContainer).then((container) => {
+          const containerRight = container[0].getBoundingClientRect().right
+          cy.get('[data-cy=scroll-down-button]').then((button) => {
+            const buttonRight = button[0].getBoundingClientRect().right
+            expect(containerRight - buttonRight).to.be.within(0, edgeTolerance)
+          })
+        })
+        cy.get('[data-cy=scroll-down-button]').realClick()
 
         cy.get(messageArchive).then((messageList) => {
           cy.wrap(messageList).within(() => {
