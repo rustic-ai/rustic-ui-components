@@ -57,10 +57,10 @@ function VegaLiteViz({
     options: RequestInit
   ): Promise<string> => {
     const axiosOptions = {
-      method: (options.method as string) || 'GET',
-      headers: options.headers as Record<string, string>,
+      method: (options?.method as string) || 'GET',
+      headers: (options?.headers as Record<string, string>) ?? {},
       responseType: 'text' as const,
-      data: options.body,
+      data: options?.body,
     }
 
     let updateRequestHeaders
