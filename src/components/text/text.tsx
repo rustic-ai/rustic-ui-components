@@ -5,7 +5,8 @@ import Typography from '@mui/material/Typography'
 import DOMPurify from 'dompurify'
 import { useEffect, useState } from 'react'
 
-import { type TextData, UpdateType } from '../types'
+import { applyTextUpdates } from '../helper'
+import type { TextData } from '../types'
 
 /**
  * The `Text` component renders text content in a simple and straightforward manner, without any additional features or capabilities.
@@ -34,24 +35,17 @@ const Text = (props: TextData) => {
   }
 
   useEffect(() => {
-    if (props.updatedData && props.updatedData.length > 0) {
-      let newContent = props.text
-      const lastMsg = props.updatedData.at(-1)
-      if (
-        props.updatedData.length > 1 &&
-        props.updateType === UpdateType.Replace
-      ) {
-        newContent = getValidatedText(lastMsg?.text)
-      } else {
-        for (const data of props.updatedData) {
-          const updatedText = getValidatedText(data.text)
-          newContent += updatedText
-        }
-      }
-
-      setText(DOMPurify.sanitize(newContent))
-    }
-  }, [props.text, props.updatedData])
+    setText(
+      DOMPurify.sanitize(
+        applyTextUpdates(
+          props.text,
+          props.updatedData,
+          props.updateType,
+          getValidatedText
+        )
+      )
+    )
+  }, [props.text, props.updatedData, props.updateType])
 
   return (
     <>

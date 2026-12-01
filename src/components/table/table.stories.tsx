@@ -210,3 +210,31 @@ export const NoData = {
     data: [],
   },
 }
+
+/* eslint-disable no-magic-numbers */
+export const AppendDataUpdates = {
+  args: {
+    ...textData,
+    data: sampleData.slice(0, 2),
+    updatedData: [
+      { data: [sampleData[2]] },
+      { data: [sampleData[3]] },
+      { data: [sampleData[4]] },
+    ],
+    updateType: 'append',
+  },
+}
+
+export const ReplaceDataUpdates = {
+  args: {
+    ...textData,
+    data: sampleData.slice(0, 2),
+    updatedData: [
+      { data: sampleData.slice(0, 3) },
+      { data: sampleData.slice(0, 4) },
+      { data: sampleData.slice(0, 5) },
+    ],
+    updateType: 'replace',
+  },
+}
+/* eslint-enable no-magic-numbers */

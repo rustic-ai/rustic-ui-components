@@ -1,8 +1,11 @@
 /* eslint-disable no-magic-numbers */
+import { useState } from 'react'
 import type { VisualizationSpec } from 'vega-embed'
 
 import { supportedViewports } from '../../../../cypress/support/variables'
+import { UpdateType } from '../../types'
 import VegaLiteViz from './vegaLiteViz'
+import type { VegaLiteProps } from './vegaLiteViz.types'
 
 describe('VegaLiteViz', () => {
   beforeEach(() => {
@@ -175,5 +178,81 @@ describe('VegaLiteViz sizing', () => {
     expectChartWidthWithin(550, 601)
     cy.get('[data-cy=vega-box]').invoke('css', 'width', '300px')
     expectChartWidthWithin(250, 301)
+  })
+})
+
+describe('VegaLiteViz download options', () => {
+  const streamingSpec: VisualizationSpec = {
+    $schema: 'https://vega.github.io/schema/vega-lite/v5.json',
+    width: 'container',
+    data: { values: [{ x: 0, y: 10 }] },
+    mark: 'line',
+    encoding: {
+      x: { field: 'x', type: 'quantitative' },
+      y: { field: 'y', type: 'quantitative' },
+    },
+  }
+
+  function StreamingViz() {
+    const [updatedData, setUpdatedData] = useState<
+      VegaLiteProps['updatedData']
+    >([])
+    return (
+      <>
+        <button
+          data-cy="send-update"
+          onClick={() =>
+            setUpdatedData([
+              {
+                spec: {
+                  ...streamingSpec,
+                  data: { values: [{ x: updatedData!.length + 1, y: 20 }] },
+                } as VisualizationSpec,
+                theme: { dark: 'dark' },
+              },
+            ])
+          }
+        >
+          send update
+        </button>
+        <VegaLiteViz
+          spec={streamingSpec}
+          theme={{ dark: 'dark' }}
+          updatedData={updatedData}
+          updateType={UpdateType.Append}
+        />
+      </>
+    )
+  }
+
+  beforeEach(() => {
+    cy.mount(<StreamingViz />)
+    cy.get('.rustic-vega-lite svg, .rustic-vega-lite canvas').should('exist')
+  })
+
+  it('keeps the download options enabled after the chart is updated', () => {
+    cy.get('[data-cy="send-update"]').click()
+    cy.get('[data-cy="send-update"]').click()
+    cy.get('[data-cy="menu-icon-button"]').click()
+    cy.contains('li', 'Save as SVG').should('not.have.class', 'Mui-disabled')
+    cy.contains('li', 'Save as PNG').should('not.have.class', 'Mui-disabled')
+  })
+
+  it('exports the chart when a download option is clicked', () => {
+    cy.window().then((win) => {
+      cy.stub(win.HTMLAnchorElement.prototype, 'click')
+        .callsFake(function (this: HTMLAnchorElement) {
+          win.document.body.setAttribute('data-downloaded', this.download)
+          win.document.body.setAttribute('data-download-href', this.href)
+        })
+        .as('anchorClick')
+    })
+    cy.get('[data-cy="send-update"]').click()
+    cy.get('[data-cy="menu-icon-button"]').click()
+    cy.contains('li', 'Save as SVG').click()
+    cy.get('body').should('have.attr', 'data-downloaded', 'visualization.svg')
+    cy.get('body')
+      .invoke('attr', 'data-download-href')
+      .should('match', /^(blob|data):/)
   })
 })

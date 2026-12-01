@@ -1,5 +1,39 @@
+import { useState } from 'react'
+
 import { supportedViewports } from '../../../cypress/support/variables'
+import { type TableFormat, UpdateType } from '../types'
 import Table from './table'
+
+function UpdatableTable(props: {
+  data: TableFormat['data']
+  update: TableFormat
+  updateType: UpdateType
+}) {
+  const [updatedData, setUpdatedData] = useState<TableFormat[]>([])
+  return (
+    <>
+      <button
+        data-cy="send-update"
+        onClick={() => setUpdatedData((prev) => [...prev, props.update])}
+      >
+        send update
+      </button>
+      <Table
+        data={props.data}
+        updatedData={updatedData}
+        updateType={props.updateType}
+      />
+    </>
+  )
+}
+
+function makeRows(from: number, to: number) {
+  const rows = []
+  for (let index = from; index <= to; index++) {
+    rows.push({ col1: `row${index}`, col2: index })
+  }
+  return rows
+}
 
 describe('Table', () => {
   const testData = [
@@ -206,6 +240,118 @@ describe('Table', () => {
       // sort by food
       cy.get('tr th span').first().click()
       cy.get('tbody td').first().should('contain', 'almond milk')
+    })
+
+    it(`supports appending data dynamically via updatedData on ${viewport} screen`, () => {
+      cy.viewport(viewport)
+      const initialData = [{ col1: 'abc', col2: 123 }]
+      const updateMessage = {
+        data: [{ col1: 'def', col2: 456 }],
+      }
+      cy.mount(
+        <Table
+          data={initialData}
+          updatedData={[updateMessage]}
+          updateType={UpdateType.Append}
+        />
+      )
+      const numRows = 2
+      cy.get('tbody tr').should('have.length', numRows)
+      cy.get('tbody ').contains('def')
+      cy.get('tbody ').contains('456')
+    })
+
+    it(`supports replacing data dynamically via updatedData on ${viewport} screen`, () => {
+      cy.viewport(viewport)
+      const initialData = [{ col1: 'abc', col2: 123 }]
+      const updateMessage = {
+        data: [{ col1: 'def', col2: 456 }],
+      }
+      cy.mount(
+        <Table
+          data={initialData}
+          updatedData={[updateMessage]}
+          updateType={UpdateType.Replace}
+        />
+      )
+      cy.get('tbody tr').should('have.length', 1)
+      cy.get('tbody ').contains('def')
+      cy.get('tbody ').contains('abc').should('not.exist')
+    })
+
+    it(`updates pagination dynamically when appended data exceeds threshold on ${viewport} screen`, () => {
+      cy.viewport(viewport)
+      const initialData = [
+        { col1: 'row1', col2: 1 },
+        { col1: 'row2', col2: 2 },
+        { col1: 'row3', col2: 3 },
+        { col1: 'row4', col2: 4 },
+        { col1: 'row5', col2: 5 },
+      ]
+
+      const updateMessage = {
+        data: [
+          { col1: 'row6', col2: 6 },
+          { col1: 'row7', col2: 7 },
+          { col1: 'row8', col2: 8 },
+          { col1: 'row9', col2: 9 },
+          { col1: 'row10', col2: 10 },
+          { col1: 'row11', col2: 11 },
+        ],
+      }
+
+      cy.mount(
+        <Table
+          data={initialData}
+          updatedData={[updateMessage]}
+          updateType={UpdateType.Append}
+        />
+      )
+
+      const tablePagination = '[data-cy="table-pagination"]'
+      const defaultRowsPerPage = 10
+      cy.get('tbody tr').should('have.length', defaultRowsPerPage)
+      cy.get(tablePagination).should('exist')
+    })
+
+    it(`keeps the current page when data is appended on ${viewport} screen`, () => {
+      cy.viewport(viewport)
+      const firstRow = 1
+      const initialLastRow = 15
+      const appendedLastRow = 25
+      cy.mount(
+        <UpdatableTable
+          data={makeRows(firstRow, initialLastRow)}
+          update={{ data: makeRows(initialLastRow + 1, appendedLastRow) }}
+          updateType={UpdateType.Append}
+        />
+      )
+      cy.get('[aria-label="Go to next page"]').click()
+      cy.get('tbody td').first().should('contain', 'row11')
+
+      cy.get('[data-cy="send-update"]').click()
+      cy.get('tbody td').first().should('contain', 'row11')
+      cy.get('.rustic-table-displayed-rows').should('contain', '11–20 of 25')
+    })
+
+    it(`goes back to the first page when data is replaced on ${viewport} screen`, () => {
+      cy.viewport(viewport)
+      const firstRow = 1
+      const initialLastRow = 15
+      const replacedLastRow = 30
+      cy.mount(
+        <UpdatableTable
+          data={makeRows(firstRow, initialLastRow)}
+          update={{ data: makeRows(firstRow, replacedLastRow) }}
+          updateType={UpdateType.Replace}
+        />
+      )
+      cy.get('[aria-label="Go to next page"]').click()
+      cy.get('tbody td').first().should('contain', 'row11')
+
+      cy.get('[data-cy="send-update"]').click()
+      cy.get('tbody td').first().should('contain', 'row1')
+      cy.get('.rustic-table-displayed-rows').should('contain', '1–10 of 30')
     })
   })
 })

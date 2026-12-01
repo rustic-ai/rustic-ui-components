@@ -7,8 +7,8 @@ import DOMPurify from 'dompurify'
 import { marked } from 'marked'
 import { useEffect, useState } from 'react'
 
-import { getLatestValue } from '../helper'
-import { type TextData, UpdateType } from '../types'
+import { applyTextUpdates, getLatestValue } from '../helper'
+import type { TextData } from '../types'
 
 /** The `MarkedMarkdown` component renders markdown-formatted text content into HTML.
  * It uses [Marked](https://marked.js.org/) markdown parsing library.
@@ -37,28 +37,15 @@ const MarkedMarkdown = (props: TextData) => {
   }
 
   useEffect(() => {
-    if (props.updatedData && props.updatedData.length > 0) {
-      let newContent = props.text
-      const lastMsg = props.updatedData.at(-1)
-      if (
-        props.updatedData.length > 1 &&
-        props.updateType === UpdateType.Replace
-      ) {
-        newContent = getValidatedText(lastMsg?.text)
-      } else {
-        for (const data of props.updatedData) {
-          const updateType = props.updateType || UpdateType.Append
-          const updatedText = getValidatedText(data.text)
-          if (updateType === UpdateType.Append) {
-            newContent += updatedText
-          } else if (updateType === UpdateType.Replace) {
-            newContent = updatedText
-          }
-        }
-      }
-      setContent(newContent)
-    }
-  }, [props.text, props.updatedData])
+    setContent(
+      applyTextUpdates(
+        props.text,
+        props.updatedData,
+        props.updateType,
+        getValidatedText
+      )
+    )
+  }, [props.text, props.updatedData, props.updateType])
 
   function convertMarkdownToHtml(text: string): string {
     const textWithoutZeroWidthSpaces = text.replace(

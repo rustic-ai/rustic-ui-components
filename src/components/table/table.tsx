@@ -12,13 +12,13 @@ import TableRow from '@mui/material/TableRow'
 import TableSortLabel from '@mui/material/TableSortLabel'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
-import type React from 'react';
-import { useState } from 'react'
+import type React from 'react'
+import { useEffect, useState } from 'react'
 
-import { capitalizeFirstLetter } from '../helper'
+import { capitalizeFirstLetter, getLatestValue } from '../helper'
 import Icon from '../icon/icon'
 import MarkedMarkdown from '../markdown/markedMarkdown'
-import type { TableData, TableHeader } from '../types'
+import { type TableData, type TableHeader, UpdateType } from '../types'
 
 const paginationThreshold = 10
 
@@ -35,23 +35,52 @@ function SortIcon() {
 
 /** The `Table` component provides a simple and customizable table display for presenting structured data. It supports rendering data rows with associated headers and allows for easy customization of table title, description, and column headers. Pagination is enabled when the number of rows exceeds 10. */
 export default function Table(props: TableData) {
-  if (props.data.length === 0) {
-    return <Typography variant="body2">No data available</Typography>
-  }
+  const hasUpdates = !!props.updatedData && props.updatedData.length > 0
+  const isReplace = hasUpdates && props.updateType === UpdateType.Replace
 
-  const isPaginationEnabled = props.data.length > paginationThreshold
-  const [sortingCriteria, setSortingCriteria] = useState<SortingCriteria>({})
-  const [rowsPerPage, setRowsPerPage] = useState(
-    isPaginationEnabled ? paginationThreshold : -1
+  let data = props.data
+  if (hasUpdates) {
+    data = isReplace
+      ? (props.updatedData!.at(-1)?.data ?? [])
+      : props.data.concat(
+          ...props.updatedData!.map((update) => update.data ?? [])
+        )
+  }
+  const title = getLatestValue(props.updatedData, 'title', props.title)
+  const description = getLatestValue(
+    props.updatedData,
+    'description',
+    props.description
   )
+  const headers: TableHeader[] | undefined = getLatestValue(
+    props.updatedData,
+    'headers',
+    props.headers
+  )
+
+  const isPaginationEnabled = data.length > paginationThreshold
+  const [sortingCriteria, setSortingCriteria] = useState<SortingCriteria>({})
+  const [rowsPerPage, setRowsPerPage] = useState(paginationThreshold)
   const [currentPage, setCurrentPage] = useState(0)
   const theme = useTheme()
 
+  // Appended rows keep the user on their current page. Replaced data is a
+  // brand new dataset, so start again from the first page.
+  useEffect(() => {
+    if (isReplace) {
+      setCurrentPage(0)
+    }
+  }, [props.updatedData, isReplace])
+
+  if (data.length === 0) {
+    return <Typography variant="body2">No data available</Typography>
+  }
+
   const dataKeys = Array.from(
-    new Set(props.data.flatMap((rowData) => Object.keys(rowData)))
+    new Set(data.flatMap((rowData) => Object.keys(rowData)))
   )
-  const headers: TableHeader[] =
-    props.headers || dataKeys.map((key) => ({ dataKey: key }))
+  const columns: TableHeader[] =
+    headers || dataKeys.map((key) => ({ dataKey: key }))
 
   function handleSortRequest(dataKey: string) {
     setSortingCriteria((prevCriteria) => {
@@ -100,14 +129,19 @@ export default function Table(props: TableData) {
     })
   }
 
-  const sortedData = sortData(props.data)
+  const sortedData = sortData(data)
 
-  const dataOfCurrentPage = sortedData.slice(
-    currentPage * rowsPerPage,
-    currentPage * rowsPerPage + rowsPerPage
-  )
+  const isPaginating = isPaginationEnabled && rowsPerPage > 0
+  // Guard against a page that no longer exists, e.g. after a replace shrinks
+  // the data before the page reset has been applied.
+  const lastPage = isPaginating
+    ? Math.max(0, Math.ceil(sortedData.length / rowsPerPage) - 1)
+    : 0
+  const page = Math.min(currentPage, lastPage)
 
-  const dataToDisplay = rowsPerPage > 0 ? dataOfCurrentPage : sortedData
+  const dataToDisplay = isPaginating
+    ? sortedData.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
+    : sortedData
 
   function getHeaderIcon(dataKey: string) {
     if (!sortingCriteria[dataKey]) {
@@ -128,28 +162,28 @@ export default function Table(props: TableData) {
 
   return (
     <Stack className="rustic-table" spacing={1}>
-      {props.title && (
+      {title && (
         <Typography
           variant="h6"
           data-cy="table-title"
           className="rustic-table-title"
         >
-          {props.title}
+          {title}
         </Typography>
       )}
-      {props.description && (
-        <MarkedMarkdown text={props.description} data-cy="table-description" />
+      {description && (
+        <MarkedMarkdown text={description} data-cy="table-description" />
       )}
       <TableContainer className="rustic-table-container">
         <MuiTable
-          aria-label={props.title || 'a table of data'}
+          aria-label={title || 'a table of data'}
           size="small"
           stickyHeader
         >
-          {headers.length > 0 && (
+          {columns.length > 0 && (
             <TableHead>
               <TableRow>
-                {headers.map((header, index) => (
+                {columns.map((header, index) => (
                   <TableCell
                     key={`header-${index}`}
                     //for adding aria label
@@ -175,7 +209,7 @@ export default function Table(props: TableData) {
           <TableBody>
             {dataToDisplay.map((rowData, rowIndex) => (
               <TableRow key={`row-${rowIndex}`}>
-                {headers.map((header, colIndex) => (
+                {columns.map((header, colIndex) => (
                   <TableCell key={`cell-${rowIndex}-${colIndex}`}>
                     {rowData[header.dataKey]}
                   </TableCell>
@@ -190,10 +224,10 @@ export default function Table(props: TableData) {
           className="rustic-table-pagination"
           data-cy="table-pagination"
           component="div"
-          count={props.data.length}
+          count={data.length}
           rowsPerPage={rowsPerPage}
           labelRowsPerPage="Rows:"
-          page={currentPage}
+          page={page}
           onPageChange={(
             event: React.MouseEvent<HTMLButtonElement, MouseEvent> | null,
             newPage: number

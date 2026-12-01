@@ -9,7 +9,7 @@ import axios from 'axios'
 import { useEffect, useRef, useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import * as vega from 'vega'
-import { default as VegaEmbed } from 'vega-embed'
+import { default as VegaEmbed, type EmbedOptions } from 'vega-embed'
 
 import { getLatestValue } from '../../helper'
 import MarkedMarkdown from '../../markdown/markedMarkdown'
@@ -18,6 +18,8 @@ import { UpdateType } from '../../types'
 import type { VegaLiteProps } from './vegaLiteViz.types'
 
 const defaultSourceName = 'source_0'
+
+type ImageFormat = 'svg' | 'png'
 
 /** The `VegaLiteViz` component is a versatile tool for visualizing data using the Vega-Lite grammar.
  * With support for various graphic types, it empowers users to create engaging and informative data visualizations effortlessly.
@@ -37,6 +39,7 @@ function VegaLiteViz({
 }: VegaLiteProps) {
   const chartRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<vega.View | null>(null)
+  const embedOptionsRef = useRef<EmbedOptions>({})
   const [hasError, setHasError] = useState<boolean>(false)
 
   const rusticTheme: Theme = useTheme()
@@ -158,12 +161,39 @@ function VegaLiteViz({
     id: 'rustic-vega-lite-tooltip',
   }
 
+  // Images are generated on click so the download reflects the data currently shown,
+  // including streamed updates and auto-refreshed data.
+  async function downloadImage(format: ImageFormat) {
+    const view = viewRef.current
+    if (!view) {
+      return
+    }
+    const { downloadFileName, scaleFactor } = embedOptionsRef.current
+    const formatScaleFactor =
+      typeof scaleFactor === 'object' ? scaleFactor[format] : scaleFactor
+    try {
+      const url = await view.toImageURL(format, formatScaleFactor)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${downloadFileName || 'visualization'}.${format}`
+      link.click()
+      if (url.startsWith('blob:')) {
+        // SVG exports are object URLs, release them once the download has started.
+        setTimeout(() => URL.revokeObjectURL(url))
+      }
+    } catch (error) {
+      console.error(`Failed to export the chart as ${format}:`, error)
+    }
+  }
+
   const menuItems: PopoverMenuItem[] = [
     {
       label: 'Save as SVG',
+      onClick: () => downloadImage('svg'),
     },
     {
       label: 'Save as PNG',
+      onClick: () => downloadImage('png'),
     },
   ]
 
@@ -188,23 +218,7 @@ function VegaLiteViz({
       delete specToRender.title
       VegaEmbed(chartRef.current, specToRender, options)
         .then((result) => {
-          const opts = result.embedOptions
-          const fileName =
-            result.embedOptions.downloadFileName || 'visualization'
-          const formats: Array<'svg' | 'png'> = ['svg', 'png']
-
-          formats.map((format, index) => {
-            const scaleFactor =
-              typeof opts.scaleFactor === 'object'
-                ? opts.scaleFactor[format]
-                : opts.scaleFactor
-
-            result.view.toImageURL(format, scaleFactor).then((url) => {
-              menuItems[index].href = url
-              menuItems[index].downloadFileName = `${fileName}.${format}`
-            })
-          })
-
+          embedOptionsRef.current = result.embedOptions
           viewRef.current = result.view
           setHasError(false)
 

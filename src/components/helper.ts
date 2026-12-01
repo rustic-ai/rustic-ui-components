@@ -1,6 +1,13 @@
 /* eslint-disable no-magic-numbers */
 
-import type { ChatCompletionRequest, Content, Message, Sender } from './types'
+import {
+  type ChatCompletionRequest,
+  type Content,
+  type Message,
+  type Sender,
+  type TextFormat,
+  UpdateType,
+} from './types'
 
 export function calculateTimeDiffInSeconds(isoDate: string): number {
   const currentDate = new Date()
@@ -268,4 +275,20 @@ export function getLatestValue<T, K extends keyof T>(
     return (latestUpdate[key] ?? fallbackValue) as T[K]
   }
   return fallbackValue
+}
+
+/** Applies `updatedData` to `text` following the `Updates` contract: `Replace` uses the last entry, `Append` appends every entry. */
+export function applyTextUpdates(
+  text: string,
+  updatedData: TextFormat[] | undefined,
+  updateType: UpdateType | undefined,
+  getValidatedText: (text: unknown) => string
+): string {
+  if (!updatedData || updatedData.length === 0) {
+    return text
+  }
+  if (updateType === UpdateType.Replace) {
+    return getValidatedText(updatedData.at(-1)?.text)
+  }
+  return text + updatedData.map((data) => getValidatedText(data.text)).join('')
 }
