@@ -344,9 +344,6 @@ export function generateTheme(
       },
       MuiTableCell: {
         styleOverrides: {
-          head: {
-            backgroundColor: modeColors.actionFocus,
-          },
           root: {
             borderBottom: `1px solid ${modeColors.divider}`,
             padding: '8px 16px',
