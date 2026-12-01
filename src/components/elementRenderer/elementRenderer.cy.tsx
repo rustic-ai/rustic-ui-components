@@ -107,6 +107,70 @@ describe('ElementRenderer', () => {
       cy.get('p').should('contain.text', 'This is streaming text.')
     })
 
+    const updateSequences: {
+      name: string
+      updates: [string, UpdateType][]
+      expected: string
+    }[] = [
+      {
+        name: 'a single replace',
+        updates: [['Replaced', UpdateType.Replace]],
+        expected: 'Replaced',
+      },
+      {
+        name: 'appends followed by a replace',
+        updates: [
+          [' is', UpdateType.Append],
+          ['Replaced', UpdateType.Replace],
+        ],
+        expected: 'Replaced',
+      },
+      {
+        name: 'a replace followed by appends',
+        updates: [
+          ['Replaced', UpdateType.Replace],
+          [' and', UpdateType.Append],
+          [' appended', UpdateType.Append],
+        ],
+        expected: 'Replaced and appended',
+      },
+      {
+        name: 'multiple replaces and appends',
+        updates: [
+          [' is', UpdateType.Append],
+          ['First', UpdateType.Replace],
+          ['Second', UpdateType.Replace],
+          [' wins', UpdateType.Append],
+        ],
+        expected: 'Second wins',
+      },
+    ]
+
+    updateSequences.forEach(({ name, updates, expected }) => {
+      it(`applies ${name} correctly on ${viewport} screen`, () => {
+        cy.viewport(viewport)
+        cy.mount(
+          <ElementRenderer
+            messages={[
+              {
+                ...sampleMessage,
+                data: { text: 'Original', updateId: 'someRandomId' },
+                format: 'updateTextFormat',
+              },
+              ...updates.map(([text, updateType]) => ({
+                ...sampleMessage,
+                id: getUUID(),
+                data: { text, updateId: 'someRandomId', updateType },
+                format: 'updateTextFormat',
+              })),
+            ]}
+            {...commonProps}
+          />
+        )
+        cy.get('p').should('have.text', expected)
+      })
+    })
+
     it(`renders a message for an unsupported format on ${viewport} screen`, () => {
       const mockWsClient = {
         send: cy.stub(),

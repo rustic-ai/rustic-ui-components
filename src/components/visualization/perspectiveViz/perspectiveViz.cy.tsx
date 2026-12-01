@@ -65,4 +65,11 @@ describe('PerspectiveViz Component', () => {
 
     cy.get('p').should('contain', 'No data available.')
   })
+
+  it('applies the alt prop to the viewer', () => {
+    cy.mount(<PerspectiveViz {...data} alt="Superstore sales pivot table" />)
+    cy.get('perspective-viewer')
+      .should('have.attr', 'role', 'figure')
+      .and('have.attr', 'aria-label', 'Superstore sales pivot table')
+  })
 })

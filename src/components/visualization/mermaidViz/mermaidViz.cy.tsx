@@ -27,4 +27,13 @@ describe('MermaidViz', () => {
       cy.get(mermaidContainer).should('contain', 'A flow chart')
     })
   })
+
+  it('applies the alt prop to the diagram', () => {
+    cy.mount(<MermaidViz diagram={codeExample} alt="Shopping flow chart" />)
+    cy.get('.rustic-mermaid')
+      .find('svg')
+      .first()
+      .should('have.attr', 'role', 'graphics-document document')
+      .and('have.attr', 'aria-labelledby', 'Shopping flow chart')
+  })
 })

@@ -48,6 +48,12 @@ function PlotlyGraph(props: PlotlyGraphData) {
       height: props.plotParams.layout?.height ?? DEFAULT_PLOT_HEIGHT,
       ...props.plotParams.style,
     },
+    // Runs as soon as Plotly mounts the chart DOM node
+    onInitialized: (figure: any, graphDiv: HTMLElement) => {
+      const plotSvg = graphDiv.querySelector('svg')
+      plotSvg?.setAttribute('role', 'figure')
+      plotSvg?.setAttribute('aria-label', props.alt || 'a plot')
+    },
   }
   plotParams.config = { ...plotParams.config, ...additionalConfig }
 

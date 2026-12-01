@@ -32,4 +32,19 @@ describe('Map', () => {
       cy.get('[data-cy=map-canvas]').should('not.exist')
     })
   })
+
+  it('applies the alt prop to the map', () => {
+    cy.mount(
+      <OpenLayersMap
+        longitude={-123.1115}
+        latitude={49.2856}
+        alt="Map of Vancouver"
+      />
+    )
+    cy.get('[data-cy="map-canvas"]')
+      .find('canvas')
+      .first()
+      .should('have.attr', 'role', 'figure')
+      .and('have.attr', 'aria-label', 'Map of Vancouver')
+  })
 })
