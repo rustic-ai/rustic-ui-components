@@ -23,11 +23,27 @@
   scrollbar-width: none;
 }
 
+/* A round arrow docked at the bottom right, so it doesn't cover messages. */
 .rustic-message-archive .rustic-scroll-down-button {
   position: sticky;
   bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
+  align-self: flex-end;
+  margin-right: 8px;
   z-index: 10;
   width: fit-content;
+  flex-shrink: 0;
+}
+
+.rustic-message-archive .rustic-scroll-down-button-compact {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  justify-content: center;
+}
+
+.rustic-message-archive .rustic-scroll-down-button-compact .MuiChip-label {
+  padding: 0;
+  display: flex;
+  overflow: visible;
 }
