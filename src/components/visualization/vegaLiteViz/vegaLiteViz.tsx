@@ -52,6 +52,7 @@ function VegaLiteViz({
     'description',
     props.description
   )
+  const alt = getLatestValue(props.updatedData, 'alt', props.alt)
   const customHttpLoader = (
     url: string,
     options: RequestInit
@@ -385,7 +386,13 @@ function VegaLiteViz({
             <Typography variant="caption">{props.spec.description}</Typography>
           )}
         </Box>
-        <div ref={chartRef} className="rustic-vega-lite" data-cy="vega-lite" />
+        <div
+          ref={chartRef}
+          className="rustic-vega-lite"
+          data-cy="vega-lite"
+          role={alt ? 'figure' : undefined}
+          aria-label={alt}
+        />
       </Stack>
     )
   }

@@ -45,6 +45,12 @@ function MermaidViz(props: MermaidData) {
         .then((result) => {
           if (mermaidRef.current) {
             mermaidRef.current.innerHTML = result.svg
+
+            const svgElement = mermaidRef.current.querySelector('svg')
+            if (svgElement) {
+              const label = props.alt || props.title || 'a diagram'
+              svgElement.setAttribute('aria-labelledby', label)
+            }
           }
           setErrorMessage('')
         })

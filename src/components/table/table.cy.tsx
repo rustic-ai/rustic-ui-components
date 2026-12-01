@@ -354,4 +354,9 @@ describe('Table', () => {
       cy.get('.rustic-table-displayed-rows').should('contain', '1–10 of 30')
     })
   })
+
+  it('uses the alt prop as the accessible name of the table', () => {
+    cy.mount(<Table data={testData} title="Title" alt="Sales by region" />)
+    cy.get('table').should('have.attr', 'aria-label', 'Sales by region')
+  })
 })

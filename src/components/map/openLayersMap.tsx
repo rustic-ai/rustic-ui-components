@@ -69,6 +69,8 @@ export default function OpenLayersMap(props: LocationFormat) {
       newMap.once('postrender', () => {
         // check if a map has been properly rendered by finding the canvas element
         const mapCanvas = mapTargetElement.current?.querySelector('canvas')
+        mapCanvas?.setAttribute('role', 'figure')
+        mapCanvas?.setAttribute('aria-label', props.alt || 'a map')
         if (!mapCanvas) {
           return setErrorMessage('An error occurred while loading the map')
         }

@@ -255,4 +255,24 @@ describe('VegaLiteViz download options', () => {
       .invoke('attr', 'data-download-href')
       .should('match', /^(blob|data):/)
   })
+
+  it('applies the alt prop to the chart', () => {
+    cy.mount(
+      <VegaLiteViz
+        spec={{
+          data: { values: [{ a: 'A', b: 28 }] },
+          mark: 'bar',
+          encoding: {
+            x: { field: 'a', type: 'nominal' },
+            y: { field: 'b', type: 'quantitative' },
+          },
+        }}
+        theme={{ dark: 'dark' }}
+        alt="Bar chart of b by a"
+      />
+    )
+    cy.get('[data-cy="vega-lite"]')
+      .should('have.attr', 'role', 'figure')
+      .and('have.attr', 'aria-label', 'Bar chart of b by a')
+  })
 })

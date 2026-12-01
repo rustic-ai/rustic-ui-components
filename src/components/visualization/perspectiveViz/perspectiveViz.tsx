@@ -389,6 +389,8 @@ function PerspectiveViz(props: TableData) {
         )}
         <perspective-viewer
           ref={viewerRef}
+          role="figure"
+          aria-label={props.alt || 'data visualization'}
           style={{
             fontFamily: rusticTheme.typography.fontFamily,
           }}

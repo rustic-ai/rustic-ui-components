@@ -82,4 +82,21 @@ describe('PlotlyGraph sizing', () => {
     )
     cy.get('.main-svg').first().should('have.attr', 'width', '400')
   })
+
+  it('applies the alt prop to the graph', () => {
+    cy.mount(
+      <PlotlyGraph
+        plotParams={{
+          data: [{ x: [1, 2], y: [3, 4], type: 'bar' }],
+          layout: {},
+        }}
+        alt="Bar chart of sales"
+      />
+    )
+    cy.get('[data-cy="plotly"]')
+      .find('svg')
+      .first()
+      .should('have.attr', 'role', 'figure')
+      .and('have.attr', 'aria-label', 'Bar chart of sales')
+  })
 })

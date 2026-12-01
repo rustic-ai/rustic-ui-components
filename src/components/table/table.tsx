@@ -47,6 +47,7 @@ export default function Table(props: TableData) {
         )
   }
   const title = getLatestValue(props.updatedData, 'title', props.title)
+  const alt = getLatestValue(props.updatedData, 'alt', props.alt)
   const description = getLatestValue(
     props.updatedData,
     'description',
@@ -176,7 +177,7 @@ export default function Table(props: TableData) {
       )}
       <TableContainer className="rustic-table-container">
         <MuiTable
-          aria-label={title || 'a table of data'}
+          aria-label={alt || title || 'a table of data'}
           size="small"
           stickyHeader
         >
