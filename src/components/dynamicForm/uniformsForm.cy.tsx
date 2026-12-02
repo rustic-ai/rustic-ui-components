@@ -16,6 +16,28 @@ const schema = {
   required: ['street', 'quantity', 'size'],
 }
 
+// The Multi-LLM Guild's /add-agent form.
+const addAgentSchema = {
+  type: 'object',
+  properties: {
+    name: { type: 'string', title: 'Agent name', minLength: 1, maxLength: 64 },
+    model: {
+      type: 'string',
+      title: 'Model',
+      enum: ['Qwen 3.5 2B', 'Gemma 4 E2B'],
+    },
+    system_prompt: {
+      type: 'string',
+      title: 'Agent instructions',
+      default: 'Answer the request clearly.',
+      minLength: 1,
+      maxLength: 4000,
+    },
+  },
+  required: ['name', 'model', 'system_prompt'],
+  additionalProperties: false,
+}
+
 describe('UniformsForm', () => {
   const commonProps = {
     title: 'Place an order',
@@ -126,5 +148,43 @@ describe('vendored uniforms-mui fields', () => {
 
     cy.get('input[name="name"]').should('have.attr', 'readonly')
     cy.get('textarea[name="notes"]').should('have.attr', 'readonly')
+  })
+
+  it('keeps Submit disabled until the required fields are filled in', () => {
+    const ws = {
+      send: cy.stub().as('sendStub'),
+      close: cy.stub(),
+      reconnect: cy.stub(),
+    }
+    cy.mount(
+      <UniformsForm
+        title="Add agent"
+        schema={addAgentSchema}
+        conversationId="1"
+        sender={testUser}
+        messageId="form-2"
+        ws={ws}
+      />
+    )
+    cy.get('button[type="submit"]').should('be.disabled')
+
+    cy.get('input[name="name"]').type('Critic')
+    cy.get('button[type="submit"]').should('be.disabled')
+
+    cy.get('[id$="-model"], [name="model"]').first().parent().click()
+    cy.get('[role="option"]').contains('Gemma 4 E2B').click()
+    cy.get('button[type="submit"]').should('be.enabled')
+
+    cy.get('input[name="name"]').clear()
+    cy.get('button[type="submit"]').should('be.disabled')
+
+    cy.get('input[name="name"]').type('Critic')
+    cy.get('button[type="submit"]').click()
+    cy.get('@sendStub').should('have.been.calledOnce')
+    cy.get('@sendStub').its('firstCall.args.0.data.data').should('deep.equal', {
+      name: 'Critic',
+      model: 'Gemma 4 E2B',
+      system_prompt: 'Answer the request clearly.',
+    })
   })
 })

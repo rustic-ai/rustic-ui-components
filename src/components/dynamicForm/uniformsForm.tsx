@@ -1,11 +1,12 @@
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import Ajv, { type JSONSchemaType } from 'ajv'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useForm } from 'uniforms'
 import { JSONSchemaBridge } from 'uniforms-bridge-json-schema'
 import { v4 as getUUID } from 'uuid'
 
-import { AutoForm } from '../../vendor/uniforms-mui'
+import { AutoForm, SubmitField } from '../../vendor/uniforms-mui'
 import MarkedMarkdown from '../markdown/markedMarkdown'
 import type { DynamicFormProps, Message } from '../types'
 
@@ -28,27 +29,39 @@ export default function UniformsForm(props: DynamicFormProps) {
     }
   }, [props.data])
 
-  const ajv = new Ajv({
-    allErrors: true,
-    useDefaults: true,
-    keywords: ['uniforms'],
-  })
+  const { bridge, isComplete } = useMemo(() => {
+    const ajv = new Ajv({
+      allErrors: true,
+      useDefaults: true,
+      keywords: ['uniforms'],
+    })
+    const validator = ajv.compile(props.schema as JSONSchemaType<unknown>)
 
-  function createValidator<T>(schema: JSONSchemaType<T>) {
-    const validator = ajv.compile(schema)
-
-    return (model: Record<string, unknown>) => {
+    function schemaValidator(model: Record<string, unknown>) {
       validator(model)
       return validator.errors?.length ? { details: validator.errors } : null
     }
-  }
 
-  const schemaValidator = createValidator(props.schema)
+    return {
+      bridge: new JSONSchemaBridge({
+        schema: props.schema,
+        validator: schemaValidator,
+      }),
+      // Validates a copy, since `useDefaults` fills in the model it checks.
+      isComplete: (model: Record<string, unknown>) =>
+        validator(structuredClone(model)),
+    }
+  }, [props.schema])
 
-  const bridge = new JSONSchemaBridge({
-    schema: props.schema,
-    validator: schemaValidator,
-  })
+  // Keeps Submit disabled until every required field is filled in and valid.
+  const SubmitWhenComplete = useMemo(
+    () =>
+      function SubmitWhenComplete() {
+        const { model, state } = useForm<Record<string, unknown>>()
+        return <SubmitField disabled={state.disabled || !isComplete(model)} />
+      },
+    [isComplete]
+  )
 
   function handleSubmit(model: any) {
     const currentTime = new Date().toISOString()
@@ -74,6 +87,7 @@ export default function UniformsForm(props: DynamicFormProps) {
         onSubmit={(model) => handleSubmit(model)}
         model={data}
         disabled={!!data || !props.ws}
+        submitField={SubmitWhenComplete}
       />
     </Box>
   )
