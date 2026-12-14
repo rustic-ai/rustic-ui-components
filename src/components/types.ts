@@ -51,6 +51,10 @@ export interface Message {
   topic?: string
   messageHistory?: ProcessEntry[]
   processStatus?: MessageProcessStatus
+  /** How the app wants the message shown. `step` marks work toward a turn's answer, not the answer. Unset means inline. */
+  presentation?: 'step'
+  /** True when the app sent the message as an error. */
+  isError?: boolean
 }
 
 export interface ComponentMap {
@@ -327,8 +331,10 @@ export interface BaseInputProps {
   autoFocus?: boolean
 }
 
-export interface TextInputProps
-  extends Omit<BaseInputProps, 'send' | 'isSendEnabled'> {
+export interface TextInputProps extends Omit<
+  BaseInputProps,
+  'send' | 'isSendEnabled'
+> {
   /** WebSocket connection to send and receive messages to and from a backend.*/
   ws: WebSocketClient
 }
@@ -400,8 +406,7 @@ export interface ConversationPropsWithOptionalWs extends ConversationBaseProps {
   ws?: WebSocketClient
 }
 
-export interface ConversationPropsWithMandatoryWs
-  extends ConversationBaseProps {
+export interface ConversationPropsWithMandatoryWs extends ConversationBaseProps {
   /** WebSocket connection to send and receive messages to and from a backend. This value will be set automatically if the component is rendered with `ElementRenderer` or `MessageSpace`. */
   ws: WebSocketClient
 }
@@ -414,8 +419,7 @@ export interface QuestionFormat extends DataFormat {
 }
 
 export interface QuestionProps
-  extends QuestionFormat,
-    ConversationPropsWithOptionalWs {}
+  extends QuestionFormat, ConversationPropsWithOptionalWs {}
 
 export interface PromptsFormat {
   /** A list of prompt strings for users to select from. These prompts will be displayed as interactive elements in the UI. */
@@ -424,8 +428,7 @@ export interface PromptsFormat {
 }
 
 export interface PromptsProps
-  extends PromptsFormat,
-    ConversationPropsWithMandatoryWs {
+  extends PromptsFormat, ConversationPropsWithMandatoryWs {
   /** An optional className to apply to the prompts container. */
   className?: string
 }
@@ -473,8 +476,7 @@ export interface FormFormat extends DataFormat {
 }
 
 export interface DynamicFormProps
-  extends FormFormat,
-    ConversationPropsWithOptionalWs {}
+  extends FormFormat, ConversationPropsWithOptionalWs {}
 
 interface ContentBase {
   type: 'text' | 'image_url' | 'input_audio' | 'file_url'
@@ -510,10 +512,7 @@ export interface ContentFilePart extends ContentBase {
 }
 
 export type Content =
-  | ContentTextPart
-  | ContentImagePart
-  | ContentAudioPart
-  | ContentFilePart
+  ContentTextPart | ContentImagePart | ContentAudioPart | ContentFilePart
 
 export interface ChatCompletionRequest {
   /** A list of messages combined into a single displayable message. Supports various content types, including text, images and files. */

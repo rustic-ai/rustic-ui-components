@@ -214,4 +214,76 @@ describe('PopOverMenu', () => {
       cy.get(popover).should('not.exist')
     })
   })
+
+  describe('a setting', () => {
+    function mountSetting(checked: boolean) {
+      const onClick = cy.stub().as('toggle')
+      cy.mount(
+        <PopoverMenu
+          menuItems={[{ label: 'Show details', onClick, checked }]}
+          ariaLabel={ariaLabel}
+        />
+      )
+      cy.get(openMenu).click()
+    }
+
+    it('reads as a checkbox item with its state, and shows a switch', () => {
+      mountSetting(false)
+      cy.get('[role=menuitemcheckbox]')
+        .should('have.attr', 'aria-checked', 'false')
+        .and('contain.text', 'Show details')
+      cy.get('.rustic-popover-menu-item-switch input').should('not.be.checked')
+    })
+
+    it('shows an on setting as on, and calls onClick when chosen', () => {
+      mountSetting(true)
+      cy.get('[role=menuitemcheckbox]').should(
+        'have.attr',
+        'aria-checked',
+        'true'
+      )
+      cy.get('.rustic-popover-menu-item-switch input').should('be.checked')
+      cy.get('[role=menuitemcheckbox]').click()
+      cy.get('@toggle').should('have.been.calledOnce')
+    })
+
+    it('keeps a long label clear of its switch, inside the menu', () => {
+      cy.mount(
+        <PopoverMenu
+          menuItems={[
+            { label: 'Agent status', onClick: () => {} },
+            {
+              label: "Show every agent's messages",
+              onClick: () => {},
+              checked: false,
+            },
+          ]}
+          ariaLabel={ariaLabel}
+        />
+      )
+      cy.get(openMenu).click()
+      cy.get('[role=menuitemcheckbox]').then(($item) => {
+        const item = $item[0].getBoundingClientRect()
+        // The text's own extent: a label that can't wrap overflows its box.
+        const range = document.createRange()
+        range.selectNodeContents($item[0].querySelector('.MuiTypography-root')!)
+        const label = range.getBoundingClientRect()
+        const toggle = $item[0]
+          .querySelector('.rustic-popover-menu-item-switch')!
+          .getBoundingClientRect()
+        expect(label.right).to.be.at.most(toggle.left)
+        expect(range.getClientRects()).to.have.length(1)
+        expect(toggle.right).to.be.at.most(item.right)
+      })
+    })
+
+    it('leaves other items as plain menu items', () => {
+      cy.get(openMenu).click()
+      cy.get('[role=menuitemcheckbox]').should('not.exist')
+      cy.get(`${popoverMenu} [role=menuitem]`).should(
+        'have.length',
+        menuItems.length
+      )
+    })
+  })
 })

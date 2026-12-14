@@ -72,6 +72,7 @@ export {
 
 export * from '../rusticTheme'
 export { formatDateAndTime, getCombinedMessages } from './helper'
+export type * from './messageGroups'
 export type * from './types'
 export { ParticipantRole, ParticipantType } from './types'
 export type * from './visualization/mermaidViz/mermaidViz.types'

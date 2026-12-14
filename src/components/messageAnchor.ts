@@ -11,10 +11,12 @@ export interface MessageAnchorProps {
 /** A message that starts above the view counts as the top one when it fills this share of the view. */
 const longMessageShare = 0.5
 
-// By class, not data-cy: the production build strips data-cy attributes.
+// By class, not data-cy: the production build strips data-cy attributes. A group counts as one item, known by its key.
 function messageElements(container: HTMLElement) {
   return Array.from(
-    container.querySelectorAll<HTMLElement>(':scope > .rustic-message-canvas')
+    container.querySelectorAll<HTMLElement>(
+      ':scope > .rustic-message-canvas, :scope > .rustic-message-group'
+    )
   )
 }
 

@@ -1,5 +1,6 @@
 import 'cypress-real-events'
 
+import type { ReactNode } from 'react'
 import { v4 as getUUID } from 'uuid'
 
 import {
@@ -12,6 +13,9 @@ import {
   Image,
   MarkedMarkdown,
   type Message,
+  type MessageEntry,
+  type MessageGroup,
+  type MessageListItem,
   OpenLayersMap,
   Prompts,
   Table,
@@ -229,6 +233,57 @@ describe('MessageArchive Component', () => {
         </div>
       )
       expectAtTop('anchor-10')
+    })
+  })
+
+  describe('grouping', () => {
+    const text = (id: string): Message => ({
+      sender: botUser,
+      conversationId: '1',
+      id,
+      timestamp: '2024-01-02T00:00:00.000Z',
+      format: 'TextFormat',
+      data: { text: `text ${id}` },
+    })
+
+    it('groups a stopped chat the same way', () => {
+      cy.mount(
+        <MessageArchive
+          getHistoricMessages={() =>
+            Promise.resolve([
+              text('question'),
+              text('step-1'),
+              text('step-2'),
+              text('answer'),
+            ])
+          }
+          supportedElements={supportedElements}
+          groupMessages={(entries: MessageEntry[]): MessageListItem[] => [
+            'question',
+            {
+              key: 'fold',
+              messageKeys: entries
+                .filter((entry) => entry.key.startsWith('step'))
+                .map((entry) => entry.key),
+            },
+            'answer',
+          ]}
+          renderGroup={(group: MessageGroup, rendered: ReactNode[]) => (
+            <div data-cy="fold">
+              <span data-cy="fold-label">{group.messageKeys.length} steps</span>
+              {rendered}
+            </div>
+          )}
+        />
+      )
+      cy.get('[data-cy=message-container] > *').then(($items) => {
+        expect([...$items].map((item) => item.id)).to.deep.equal([
+          'question',
+          'fold',
+          'answer',
+        ])
+      })
+      cy.get('[data-cy=fold-label]').should('have.text', '2 steps')
     })
   })
 })
