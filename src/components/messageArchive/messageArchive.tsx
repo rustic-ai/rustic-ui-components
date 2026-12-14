@@ -9,12 +9,15 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import ElementRenderer from '../elementRenderer/elementRenderer'
 import { getCombinedMessages } from '../helper'
 import Icon from '../icon/icon'
+import { type MessageAnchorProps, useMessageAnchor } from '../messageAnchor'
 import MessageCanvas, {
   type MessageContainerProps,
 } from '../messageCanvas/messageCanvas'
 import type { ComponentMap, Message } from '../types'
 
-export interface MessageArchiveProps extends MessageContainerProps {
+export interface MessageArchiveProps
+  extends MessageContainerProps,
+    MessageAnchorProps {
   /** A component map contains message formats as keys and their corresponding React components as values. */
   supportedElements: ComponentMap
   /** A function that can be used to get the historic messages */
@@ -173,8 +176,20 @@ export default function MessageArchive({
       })
   }, [props.getHistoricMessages])
 
+  const { holdsInitialScroll } = useMessageAnchor(
+    containerRef,
+    props,
+    !isLoading,
+    () => scrollDown()
+  )
+
   useEffect(() => {
-    if (!isLoading && chatMessages && !disableAutoScroll) {
+    if (
+      !isLoading &&
+      chatMessages &&
+      !disableAutoScroll &&
+      !holdsInitialScroll()
+    ) {
       scrollDown()
     }
   }, [isLoading, chatMessages, disableAutoScroll])
@@ -196,7 +211,7 @@ export default function MessageArchive({
   }, [disableScrollButton, chatMessages])
 
   useEffect(() => {
-    if (!disableAutoScroll) {
+    if (!disableAutoScroll && !holdsInitialScroll()) {
       scrollDown()
     }
   }, [areVideosLoaded, disableAutoScroll])

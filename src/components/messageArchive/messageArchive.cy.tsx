@@ -122,7 +122,7 @@ describe('MessageArchive Component', () => {
 
     // Cypress 16's default 'modern' visibility check treats a message scrolled out of
     // the container as visible; this test relies on the earlier behavior.
-    it.only(
+    it(
       `scrolls to bottom when "Go to bottom" button is clicked on ${viewport} screen`,
       { visibilityStrategy: 'legacy' },
       () => {
@@ -190,6 +190,45 @@ describe('MessageArchive Component', () => {
 
       cy.get(infoMessage).should('exist')
       cy.get(infoMessage).should('contain', infoMessageText)
+    })
+  })
+
+  describe('anchor', () => {
+    const width = 1000
+    const height = 600
+    const tolerance = 2
+    const many: Message[] = Array.from({ length: 40 }, (_, index) => ({
+      sender: botUser,
+      conversationId: '1',
+      id: `anchor-${index}`,
+      timestamp: '2024-01-02T00:00:00.000Z',
+      format: 'TextFormat',
+      data: { text: `long message ${index}` },
+    }))
+
+    function expectAtTop(messageId: string) {
+      cy.get('[data-cy=message-container]').should(($container) => {
+        const message = $container[0].querySelector(`[id="${messageId}"]`)
+        expect(message).not.to.equal(null)
+        expect(message!.getBoundingClientRect().top).to.be.closeTo(
+          $container[0].getBoundingClientRect().top,
+          tolerance
+        )
+      })
+    }
+
+    it('starts with the anchor message at the top', () => {
+      cy.viewport(width, height)
+      cy.mount(
+        <div style={{ height: '300px', display: 'flex' }}>
+          <MessageArchive
+            getHistoricMessages={() => Promise.resolve(many)}
+            supportedElements={supportedElements}
+            initialAnchorMessageId="anchor-10"
+          />
+        </div>
+      )
+      expectAtTop('anchor-10')
     })
   })
 })

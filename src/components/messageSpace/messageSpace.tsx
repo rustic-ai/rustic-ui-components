@@ -7,12 +7,15 @@ import { useEffect, useRef, useState } from 'react'
 import ElementRenderer from '../elementRenderer/elementRenderer'
 import { getCombinedMessages } from '../helper'
 import Icon from '../icon/icon'
+import { type MessageAnchorProps, useMessageAnchor } from '../messageAnchor'
 import MessageCanvas, {
   type MessageContainerProps,
 } from '../messageCanvas/messageCanvas'
 import type { ComponentMap, Message, Sender, WebSocketClient } from '../types'
 
-export interface MessageSpaceProps extends MessageContainerProps {
+export interface MessageSpaceProps
+  extends MessageContainerProps,
+    MessageAnchorProps {
   /** WebSocket connection to send and receive messages to and from a backend. This can be useful for component interactions, for example, to send filter conditions, user location, etc. */
   ws: WebSocketClient
   /** Current user. This can be useful for component interactions, where current user id may be required. */
@@ -86,6 +89,12 @@ export default function MessageSpace({
 
   const currentMessagesLength = Object.keys(chatMessages).length
   const previousMessagesLength = usePrevious(currentMessagesLength)
+  const { holdsInitialScroll } = useMessageAnchor(
+    containerRef,
+    props,
+    currentMessagesLength > 0,
+    () => scrollDown()
+  )
   const hideScrollButtonDuration = 2000
   const scrollSettleDuration = 600
 
@@ -177,7 +186,7 @@ export default function MessageSpace({
   }
 
   useEffect(() => {
-    if (!disableAutoScroll) {
+    if (!disableAutoScroll && !holdsInitialScroll()) {
       scrollDown()
     }
   }, [areVideosLoaded, disableAutoScroll])
