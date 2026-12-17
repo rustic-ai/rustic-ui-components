@@ -9,10 +9,11 @@ import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
 import MenuList from '@mui/material/MenuList'
 import { useTheme } from '@mui/material/styles'
+import Switch from '@mui/material/Switch'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { Box } from '@mui/system'
-import type React from 'react';
+import type React from 'react'
 import type { ReactNode } from 'react'
 import { useRef, useState } from 'react'
 
@@ -26,6 +27,8 @@ export interface PopoverMenuItem {
   downloadFileName?: string
   startDecorator?: ReactNode
   endDecorator?: ReactNode
+  /** Makes the item a setting that is on or off: it shows a switch, and assistive technology reads its state. Clicking the item calls `onClick`, which changes the setting. */
+  checked?: boolean
 }
 
 export interface PopoverMenuProps {
@@ -78,6 +81,15 @@ export default function PopoverMenu(props: PopoverMenuProps) {
         <ListItemText>
           <Typography variant="body2">{menuItem.label}</Typography>
         </ListItemText>
+        {menuItem.checked !== undefined && (
+          <Switch
+            checked={menuItem.checked}
+            size="small"
+            tabIndex={-1}
+            className="rustic-popover-menu-item-switch"
+            slotProps={{ input: { 'aria-hidden': true } }}
+          />
+        )}
         {menuItem.endDecorator && (
           <Box
             sx={{ color: 'secondary.main' }}
@@ -116,6 +128,10 @@ export default function PopoverMenu(props: PopoverMenuProps) {
           key={menuItem.label}
           onClick={handleOnClick}
           disabled={!menuItem.onClick}
+          {...(menuItem.checked !== undefined && {
+            role: 'menuitemcheckbox',
+            'aria-checked': menuItem.checked,
+          })}
         >
           {renderMenuItemContent(menuItem)}
         </MenuItem>

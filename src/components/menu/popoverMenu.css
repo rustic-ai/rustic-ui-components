@@ -19,3 +19,13 @@
 .rustic-popover-menu-item-end-icon {
   margin-left: 80px;
 }
+
+/* A setting's label stays on one line beside its switch. */
+.rustic-popover-menu ul:has([role='menuitemcheckbox']) {
+  max-width: 320px;
+}
+
+.rustic-popover-menu-item-switch {
+  flex-shrink: 0;
+  margin-left: 8px;
+}

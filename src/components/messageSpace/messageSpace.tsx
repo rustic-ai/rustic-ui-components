@@ -2,17 +2,24 @@ import './messageSpace.css'
 
 import Chip from '@mui/material/Chip'
 import Box from '@mui/system/Box'
-import { useEffect, useRef, useState } from 'react'
+import { type Ref, useEffect, useRef, useState } from 'react'
 
 import ElementRenderer from '../elementRenderer/elementRenderer'
 import { getCombinedMessages } from '../helper'
 import Icon from '../icon/icon'
+import { type MessageAnchorProps, useMessageAnchor } from '../messageAnchor'
 import MessageCanvas, {
   type MessageContainerProps,
 } from '../messageCanvas/messageCanvas'
+import {
+  getItemKey,
+  getListItems,
+  type MessageGroupingProps,
+} from '../messageGroups'
 import type { ComponentMap, Message, Sender, WebSocketClient } from '../types'
 
-export interface MessageSpaceProps extends MessageContainerProps {
+export interface MessageSpaceProps
+  extends MessageContainerProps, MessageAnchorProps, MessageGroupingProps {
   /** WebSocket connection to send and receive messages to and from a backend. This can be useful for component interactions, for example, to send filter conditions, user location, etc. */
   ws: WebSocketClient
   /** Current user. This can be useful for component interactions, where current user id may be required. */
@@ -84,8 +91,16 @@ export default function MessageSpace({
     [messageId: string]: Message[]
   }>({})
 
-  const currentMessagesLength = Object.keys(chatMessages).length
+  const listItems = getListItems(chatMessages, props.groupMessages)
+  // Items, not messages: a message that joins a group is not new to the reader, and does not scroll the list.
+  const currentMessagesLength = listItems.length
   const previousMessagesLength = usePrevious(currentMessagesLength)
+  const { holdsInitialScroll } = useMessageAnchor(
+    containerRef,
+    props,
+    currentMessagesLength > 0,
+    () => scrollDown()
+  )
   const hideScrollButtonDuration = 2000
   const scrollSettleDuration = 600
 
@@ -177,7 +192,7 @@ export default function MessageSpace({
   }
 
   useEffect(() => {
-    if (!disableAutoScroll) {
+    if (!disableAutoScroll && !holdsInitialScroll()) {
       scrollDown()
     }
   }, [areVideosLoaded, disableAutoScroll])
@@ -193,7 +208,7 @@ export default function MessageSpace({
     } else if (!isScrolledToBottom && hasNewMessage) {
       setHasUnseenMessages(true)
     }
-  }, [isScrolledToBottom, Object.keys(chatMessages).length, disableAutoScroll])
+  }, [isScrolledToBottom, currentMessagesLength, disableAutoScroll])
 
   useEffect(() => {
     let messageDict: { [messageId: string]: Message[] } = {}
@@ -218,11 +233,11 @@ export default function MessageSpace({
     }
   }, [])
 
-  function renderBottomPrompts(chatMessages: {
-    [messageId: string]: Message[]
-  }) {
-    const allMessages = Object.values(chatMessages).flat()
-    const lastMessage = allMessages[allMessages.length - 1]
+  // From the last message shown on its own, so a message that joins a group after them leaves the prompts in place.
+  function renderBottomPrompts() {
+    const lastKey = listItems.findLast((item) => typeof item === 'string')
+    const lastEntry = lastKey ? chatMessages[lastKey] : []
+    const lastMessage = lastEntry[lastEntry.length - 1]
     if (
       lastMessage?.format.toLowerCase().startsWith('prompts') &&
       lastMessage?.data?.position !== 'inConversation'
@@ -239,6 +254,46 @@ export default function MessageSpace({
     return null
   }
 
+  function renderMessage(key: string, ref: Ref<HTMLDivElement> | null) {
+    const messages = chatMessages[key]
+    const latestMessage = messages[messages.length - 1]
+    const hasResponse = latestMessage.format.includes('Response')
+    const inReplyTo = hasResponse && {
+      inReplyTo: messages[0],
+    }
+    if (!latestMessage.format.toLowerCase().startsWith('prompts')) {
+      return (
+        <MessageCanvas
+          key={key}
+          message={latestMessage}
+          {...inReplyTo}
+          getActionsComponent={props.getActionsComponent}
+          getProfileComponent={props.getProfileComponent}
+          ref={ref}
+        >
+          <ElementRenderer
+            ws={props.ws}
+            sender={props.sender}
+            messages={hasResponse ? [messages[0]] : messages}
+            supportedElements={props.supportedElements}
+          />
+        </MessageCanvas>
+      )
+    } else if (latestMessage.data?.position === 'inConversation') {
+      return (
+        <div key={key} ref={ref}>
+          <ElementRenderer
+            ws={props.ws}
+            sender={props.sender}
+            messages={hasResponse ? [messages[0]] : messages}
+            supportedElements={props.supportedElements}
+          />
+        </div>
+      )
+    }
+    return null
+  }
+
   return (
     <Box className="rustic-message-space" data-cy="message-space">
       <Box
@@ -246,50 +301,26 @@ export default function MessageSpace({
         className="rustic-message-container"
         data-cy="message-container"
       >
-        {Object.keys(chatMessages).map((key, index) => {
-          const messages = chatMessages[key]
-          const latestMessage = messages[messages.length - 1]
-          const hasResponse = latestMessage.format.includes('Response')
-          const inReplyTo = hasResponse && {
-            inReplyTo: messages[0],
+        {listItems.map((item, index) => {
+          const ref = index === currentMessagesLength - 1 ? scrollEndRef : null
+          if (typeof item === 'string') {
+            return renderMessage(item, ref)
           }
-          if (!latestMessage.format.toLowerCase().startsWith('prompts')) {
-            return (
-              <MessageCanvas
-                key={key}
-                message={latestMessage}
-                {...inReplyTo}
-                getActionsComponent={props.getActionsComponent}
-                getProfileComponent={props.getProfileComponent}
-                ref={index === currentMessagesLength - 1 ? scrollEndRef : null}
-              >
-                <ElementRenderer
-                  ws={props.ws}
-                  sender={props.sender}
-                  messages={hasResponse ? [messages[0]] : messages}
-                  supportedElements={props.supportedElements}
-                />
-              </MessageCanvas>
-            )
-          } else {
-            if (latestMessage.data?.position === 'inConversation') {
-              return (
-                <div
-                  key={key}
-                  ref={
-                    index === currentMessagesLength - 1 ? scrollEndRef : null
-                  }
-                >
-                  <ElementRenderer
-                    ws={props.ws}
-                    sender={props.sender}
-                    messages={hasResponse ? [messages[0]] : messages}
-                    supportedElements={props.supportedElements}
-                  />
-                </div>
-              )
-            }
-          }
+          const renderedMessages = item.messageKeys.map((key) =>
+            renderMessage(key, null)
+          )
+          return (
+            <div
+              key={getItemKey(item)}
+              id={item.key}
+              className="rustic-message-group"
+              ref={ref}
+            >
+              {props.renderGroup
+                ? props.renderGroup(item, renderedMessages)
+                : renderedMessages}
+            </div>
+          )
         })}
         {!isScrolledToBottom &&
           !isScrollButtonHidden &&
@@ -318,7 +349,7 @@ export default function MessageSpace({
             />
           )}
       </Box>
-      {renderBottomPrompts(chatMessages)}
+      {renderBottomPrompts()}
     </Box>
   )
 }

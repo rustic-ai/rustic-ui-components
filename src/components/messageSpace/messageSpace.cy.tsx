@@ -1,6 +1,7 @@
 import 'cypress-real-events'
 
 import { Server } from 'mock-socket'
+import type { ReactNode } from 'react'
 import { v4 as getUUID } from 'uuid'
 
 import {
@@ -13,6 +14,9 @@ import {
   Image,
   MarkedMarkdown,
   type Message,
+  type MessageEntry,
+  type MessageGroup,
+  type MessageListItem,
   OpenLayersMap,
   Prompts,
   Table,
@@ -497,6 +501,215 @@ describe('MessageSpace Component', () => {
       )
       cy.get(messageContainer).should('contain', 'top prompt')
       cy.get(messageSpace).should('not.contain', 'bottom prompt')
+    })
+  })
+
+  describe('anchor', () => {
+    const width = 1000
+    const height = 600
+    const tolerance = 2
+    const sliver = 4
+    const many: Message[] = Array.from({ length: 40 }, (_, index) => ({
+      sender: botUser,
+      conversationId: '1',
+      id: `anchor-${index}`,
+      timestamp: '2024-01-02T00:00:00.000Z',
+      format: 'TextFormat',
+      data: { text: `long message ${index}` },
+    }))
+
+    function expectAtTop(messageId: string) {
+      cy.get('[data-cy=message-container]').should(($container) => {
+        const message = $container[0].querySelector(`[id="${messageId}"]`)
+        expect(message).not.to.equal(null)
+        expect(message!.getBoundingClientRect().top).to.be.closeTo(
+          $container[0].getBoundingClientRect().top,
+          tolerance
+        )
+      })
+    }
+
+    it('starts with the anchor message at the top', () => {
+      cy.viewport(width, height)
+      cy.mount(
+        <div style={{ height: '300px', display: 'flex' }}>
+          <MessageSpace
+            ws={{ send: cy.stub(), close: cy.stub(), reconnect: cy.stub() }}
+            sender={testUser}
+            receivedMessages={many}
+            supportedElements={supportedElements}
+            initialAnchorMessageId="anchor-10"
+          />
+        </div>
+      )
+      expectAtTop('anchor-10')
+    })
+
+    it(
+      'scrolls to the bottom when the anchor is not in the list',
+      { visibilityStrategy: 'legacy' },
+      () => {
+        cy.viewport(width, height)
+        cy.mount(
+          <div style={{ height: '300px', display: 'flex' }}>
+            <MessageSpace
+              ws={{ send: cy.stub(), close: cy.stub(), reconnect: cy.stub() }}
+              sender={testUser}
+              receivedMessages={many}
+              supportedElements={supportedElements}
+              initialAnchorMessageId="missing"
+            />
+          </div>
+        )
+        cy.get('#anchor-39').should('be.visible')
+      }
+    )
+
+    it('reports the message at the top when scrolled', () => {
+      const onTop = cy.stub().as('onTop')
+      cy.viewport(width, height)
+      cy.mount(
+        <div style={{ height: '300px', display: 'flex' }}>
+          <MessageSpace
+            ws={{ send: cy.stub(), close: cy.stub(), reconnect: cy.stub() }}
+            sender={testUser}
+            receivedMessages={many}
+            supportedElements={supportedElements}
+            onTopMessageChange={onTop}
+          />
+        </div>
+      )
+      cy.get('#anchor-39').should('be.visible')
+      cy.get('[data-cy=message-container]').scrollTo('top')
+      // The list scrolls smoothly, and Cypress's scrollTo may end without a last scroll event.
+      cy.get('[data-cy=message-container]').then(($container) => {
+        $container[0].dispatchEvent(new Event('scroll'))
+      })
+      cy.get('@onTop').should('have.been.calledWith', 'anchor-0')
+      // A sliver of the previous message does not make it the top one.
+      cy.get('[data-cy=message-container]').then(($container) => {
+        const container = $container[0]
+        const second = container.querySelector('[id="anchor-1"]')!
+        container.scrollTop +=
+          second.getBoundingClientRect().top -
+          container.getBoundingClientRect().top -
+          sliver
+      })
+      cy.get('@onTop').should('have.been.calledWith', 'anchor-1')
+    })
+  })
+
+  describe('grouping', () => {
+    const text = (id: string, sender = botUser): Message => ({
+      sender,
+      conversationId: '1',
+      id,
+      timestamp: '2024-01-02T00:00:00.000Z',
+      format: 'TextFormat',
+      data: { text: `text ${id}` },
+    })
+    const prompts: Message = {
+      sender: botUser,
+      conversationId: '1',
+      id: 'prompts',
+      timestamp: '2024-01-02T00:00:00.000Z',
+      format: 'PromptsFormat',
+      data: { prompts: ['next question'] },
+    }
+    // The steps of every message whose id starts with "step" go in one group, where the first step arrived.
+    const groupSteps = (entries: MessageEntry[]): MessageListItem[] => {
+      const steps = entries
+        .filter((entry) => entry.key.startsWith('step'))
+        .map((entry) => entry.key)
+      const items: MessageListItem[] = []
+      entries.forEach((entry) => {
+        if (!entry.key.startsWith('step')) {
+          items.push(entry.key)
+        } else if (entry.key === steps[0]) {
+          items.push({ key: 'fold', messageKeys: steps })
+        }
+      })
+      return items
+    }
+    const renderFold = (group: MessageGroup, rendered: ReactNode[]) => (
+      <div data-cy="fold">
+        <span data-cy="fold-label">{group.messageKeys.length} steps</span>
+        {rendered}
+      </div>
+    )
+
+    function mount(messages: Message[], grouped = true) {
+      cy.mount(
+        <MessageSpace
+          ws={{ send: cy.stub(), close: cy.stub(), reconnect: cy.stub() }}
+          sender={testUser}
+          receivedMessages={messages}
+          supportedElements={supportedElements}
+          {...(grouped && {
+            groupMessages: groupSteps,
+            renderGroup: renderFold,
+          })}
+        />
+      )
+    }
+
+    it('shows a group where its first message arrived, through renderGroup', () => {
+      mount([
+        text('question', testUser),
+        text('step-1'),
+        text('step-2'),
+        text('answer'),
+      ])
+      cy.get('[data-cy=message-container] > *').then(($items) => {
+        expect([...$items].map((item) => item.id)).to.deep.equal([
+          'question',
+          'fold',
+          'answer',
+        ])
+      })
+      cy.get('[data-cy=fold-label]').should('have.text', '2 steps')
+      cy.get('[data-cy=fold] #step-1').should('exist')
+      cy.get('[data-cy=fold] #step-2').should('exist')
+    })
+
+    it('keeps the prompts at the bottom when a message joins a group after them', () => {
+      mount([
+        text('question', testUser),
+        text('step-1'),
+        text('answer'),
+        prompts,
+        text('step-2'),
+      ])
+      cy.get('[data-cy=fold-label]').should('have.text', '2 steps')
+      cy.contains('next question').should('exist')
+    })
+
+    it('shows every message on its own without groupMessages', () => {
+      const messageCount = 3
+      mount([text('question', testUser), text('step-1'), text('answer')], false)
+      cy.get('[data-cy=fold]').should('not.exist')
+      cy.get('[data-cy=message-container] > .rustic-message-canvas').should(
+        'have.length',
+        messageCount
+      )
+    })
+
+    it('shows a message the grouping leaves out at the end', () => {
+      cy.mount(
+        <MessageSpace
+          ws={{ send: cy.stub(), close: cy.stub(), reconnect: cy.stub() }}
+          sender={testUser}
+          receivedMessages={[text('first'), text('second')]}
+          supportedElements={supportedElements}
+          groupMessages={() => ['second']}
+        />
+      )
+      cy.get('[data-cy=message-container] > *').then(($items) => {
+        expect([...$items].map((item) => item.id)).to.deep.equal([
+          'second',
+          'first',
+        ])
+      })
     })
   })
 })

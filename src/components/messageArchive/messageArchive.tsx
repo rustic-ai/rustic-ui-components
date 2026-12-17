@@ -4,17 +4,24 @@ import Alert from '@mui/material/Alert'
 import Chip from '@mui/material/Chip'
 import CircularProgress from '@mui/material/CircularProgress'
 import Box from '@mui/system/Box'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react'
 
 import ElementRenderer from '../elementRenderer/elementRenderer'
 import { getCombinedMessages } from '../helper'
 import Icon from '../icon/icon'
+import { type MessageAnchorProps, useMessageAnchor } from '../messageAnchor'
 import MessageCanvas, {
   type MessageContainerProps,
 } from '../messageCanvas/messageCanvas'
+import {
+  getItemKey,
+  getListItems,
+  type MessageGroupingProps,
+} from '../messageGroups'
 import type { ComponentMap, Message } from '../types'
 
-export interface MessageArchiveProps extends MessageContainerProps {
+export interface MessageArchiveProps
+  extends MessageContainerProps, MessageAnchorProps, MessageGroupingProps {
   /** A component map contains message formats as keys and their corresponding React components as values. */
   supportedElements: ComponentMap
   /** A function that can be used to get the historic messages */
@@ -74,7 +81,8 @@ export default function MessageArchive({
   }>({})
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string>('')
-  const currentMessagesLength = Object.keys(chatMessages).length
+  const listItems = getListItems(chatMessages, props.groupMessages)
+  const currentMessagesLength = listItems.length
   const hideScrollButtonDuration = 2000
   // The button stays hidden while the list is scrolling, and returns this long after it stops.
   const scrollSettleDuration = 600
@@ -173,8 +181,20 @@ export default function MessageArchive({
       })
   }, [props.getHistoricMessages])
 
+  const { holdsInitialScroll } = useMessageAnchor(
+    containerRef,
+    props,
+    !isLoading,
+    () => scrollDown()
+  )
+
   useEffect(() => {
-    if (!isLoading && chatMessages && !disableAutoScroll) {
+    if (
+      !isLoading &&
+      chatMessages &&
+      !disableAutoScroll &&
+      !holdsInitialScroll()
+    ) {
       scrollDown()
     }
   }, [isLoading, chatMessages, disableAutoScroll])
@@ -196,10 +216,34 @@ export default function MessageArchive({
   }, [disableScrollButton, chatMessages])
 
   useEffect(() => {
-    if (!disableAutoScroll) {
+    if (!disableAutoScroll && !holdsInitialScroll()) {
       scrollDown()
     }
   }, [areVideosLoaded, disableAutoScroll])
+
+  function renderMessage(key: string, ref: Ref<HTMLDivElement> | null) {
+    const messages = chatMessages[key]
+    const latestMessage = messages[messages.length - 1]
+    const hasResponse = latestMessage.format.includes('Response')
+    const inReplyTo = hasResponse && {
+      inReplyTo: messages[0],
+    }
+    return (
+      <MessageCanvas
+        key={key}
+        message={latestMessage}
+        {...inReplyTo}
+        getActionsComponent={props.getActionsComponent}
+        getProfileComponent={props.getProfileComponent}
+        ref={ref}
+      >
+        <ElementRenderer
+          messages={hasResponse ? [messages[0]] : messages}
+          supportedElements={props.supportedElements}
+        />
+      </MessageCanvas>
+    )
+  }
 
   if (isLoading) {
     return (
@@ -221,27 +265,26 @@ export default function MessageArchive({
           className="rustic-message-container"
           data-cy="message-container"
         >
-          {Object.keys(chatMessages).map((key, index) => {
-            const messages = chatMessages[key]
-            const latestMessage = messages[messages.length - 1]
-            const hasResponse = latestMessage.format.includes('Response')
-            const inReplyTo = hasResponse && {
-              inReplyTo: messages[0],
+          {listItems.map((item, index) => {
+            const ref =
+              index === currentMessagesLength - 1 ? scrollEndRef : null
+            if (typeof item === 'string') {
+              return renderMessage(item, ref)
             }
+            const renderedMessages = item.messageKeys.map((key) =>
+              renderMessage(key, null)
+            )
             return (
-              <MessageCanvas
-                key={key}
-                message={latestMessage}
-                {...inReplyTo}
-                getActionsComponent={props.getActionsComponent}
-                getProfileComponent={props.getProfileComponent}
-                ref={index === currentMessagesLength - 1 ? scrollEndRef : null}
+              <div
+                key={getItemKey(item)}
+                id={item.key}
+                className="rustic-message-group"
+                ref={ref}
               >
-                <ElementRenderer
-                  messages={hasResponse ? [messages[0]] : messages}
-                  supportedElements={props.supportedElements}
-                />
-              </MessageCanvas>
+                {props.renderGroup
+                  ? props.renderGroup(item, renderedMessages)
+                  : renderedMessages}
+              </div>
             )
           })}
           {!isScrolledToBottom &&
