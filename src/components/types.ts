@@ -418,6 +418,45 @@ export interface QuestionFormat extends DataFormat {
   data?: string | number
 }
 
+export type LayoutArrangement = 'stack' | 'columns' | 'tabs' | 'sections'
+
+export interface LayoutPart {
+  /** Unique across the whole message, nested layouts included. */
+  id: string
+  /** The name of a message format, such as `TableFormat`. A nested layout is `LayoutFormat`. Left out in a replacement layout, the part with this id is kept as it is. */
+  format?: string
+  /** What that format takes, without `updateId` or `updateType`. */
+  data?: MessageData
+  /** The tab's name or the section's heading. */
+  label?: string
+  /** Sections only: whether the section starts open. */
+  open?: boolean
+}
+
+export interface LayoutFormat extends DataFormat {
+  /** The layout's ID, chosen by the app. Part updates and replies carry it. */
+  updateId: string
+  /** How the parts are arranged. */
+  arrangement: LayoutArrangement
+  /** Columns only: one whole number per part. Left out, the columns are equal. */
+  widths?: number[]
+  /** The parts, in order. */
+  parts: LayoutPart[]
+}
+
+export interface LayoutProps {
+  /** The layout's messages in the order they arrived: complete layouts, part updates and replies. `ElementRenderer` and `MessageSpace` pass these automatically. */
+  messages: Message[]
+  /** A component map contains message formats as keys and their corresponding React components as values. The layout shows each part with it. */
+  supportedElements: ComponentMap
+  /** WebSocket connection to send the parts' answers to a backend. If not provided, forms and questions will not be interactive. */
+  ws?: WebSocketClient
+  /** Current user. */
+  sender?: Sender
+  /** Id of the current conversation. */
+  conversationId?: string
+}
+
 export interface QuestionProps
   extends QuestionFormat, ConversationPropsWithOptionalWs {}
 

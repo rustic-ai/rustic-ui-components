@@ -1,0 +1,58 @@
+.rustic-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.rustic-layout:focus {
+  outline: none;
+}
+
+.rustic-layout .rustic-layout-nested {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.rustic-layout .rustic-layout-part {
+  min-width: 0;
+}
+
+.rustic-layout .rustic-layout-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rustic-layout .rustic-layout-columns-container {
+  container-type: inline-size;
+}
+
+.rustic-layout .rustic-layout-columns {
+  display: grid;
+  grid-template-columns: var(--rustic-layout-columns);
+  gap: 16px;
+  align-items: start;
+}
+
+/* On a narrow card, columns become a stack, in order. */
+@container (max-width: 600px) {
+  .rustic-layout .rustic-layout-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.rustic-layout .rustic-layout-tab-panel {
+  padding-top: 16px;
+}
+
+.rustic-layout .rustic-layout-section:not(:last-of-type) {
+  border-bottom: 0;
+}
+
+/* A part sized for a whole message must not be wider than its place in the layout. */
+.rustic-layout .rustic-table {
+  max-width: 100%;
+}

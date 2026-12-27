@@ -214,6 +214,11 @@ export function toChatRequest(
   }
 }
 
+/** True for a reply to a message, such as `formResponse` or `questionResponse`. */
+export function isReplyMessage(message: Message): boolean {
+  return message.format.includes('Response')
+}
+
 export function getCombinedMessages(
   messages: { [key: string]: Message[] },
   message: Message
@@ -222,7 +227,7 @@ export function getCombinedMessages(
 
   if (message.format.startsWith('update')) {
     key = message.data.updateId
-  } else if (message.format.includes('Response')) {
+  } else if (isReplyMessage(message)) {
     key = message.data.inReplyTo
   } else {
     key = message.id
@@ -249,15 +254,16 @@ export function getCombinedMessages(
     newMessages[key] = []
   }
 
-  // For Response messages, merge data with the original message
-  if (message.format.includes('Response') && originalMessage) {
-    newMessages[key] = [
-      {
-        ...originalMessage,
-        data: { ...originalMessage.data, ...message.data },
-      },
-      message,
-    ]
+  // A reply keeps the updates the group already holds. A reply that names a part of a layout is left for the
+  // layout to apply. Any other reply is merged onto the original message.
+  if (isReplyMessage(message) && originalMessage) {
+    const answered = message.data.partId
+      ? originalMessage
+      : {
+          ...originalMessage,
+          data: { ...originalMessage.data, ...message.data },
+        }
+    newMessages[key] = [answered, ...existingMessages.slice(1), message]
   } else {
     newMessages[key] = [...newMessages[key], message]
   }
