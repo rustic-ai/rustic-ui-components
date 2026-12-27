@@ -7,7 +7,7 @@ import Box from '@mui/system/Box'
 import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react'
 
 import ElementRenderer from '../elementRenderer/elementRenderer'
-import { getCombinedMessages } from '../helper'
+import { getCombinedMessages, isReplyMessage } from '../helper'
 import Icon from '../icon/icon'
 import { type MessageAnchorProps, useMessageAnchor } from '../messageAnchor'
 import MessageCanvas, {
@@ -223,22 +223,23 @@ export default function MessageArchive({
 
   function renderMessage(key: string, ref: Ref<HTMLDivElement> | null) {
     const messages = chatMessages[key]
-    const latestMessage = messages[messages.length - 1]
-    const hasResponse = latestMessage.format.includes('Response')
-    const inReplyTo = hasResponse && {
-      inReplyTo: messages[0],
+    // The card is headed by the group's first message. A reply, if the group holds one, is named in the footer.
+    const firstMessage = messages[0]
+    const lastReply = messages.findLast(isReplyMessage)
+    const inReplyTo = lastReply && {
+      inReplyTo: firstMessage,
     }
     return (
       <MessageCanvas
         key={key}
-        message={latestMessage}
+        message={lastReply ?? firstMessage}
         {...inReplyTo}
         getActionsComponent={props.getActionsComponent}
         getProfileComponent={props.getProfileComponent}
         ref={ref}
       >
         <ElementRenderer
-          messages={hasResponse ? [messages[0]] : messages}
+          messages={messages}
           supportedElements={props.supportedElements}
         />
       </MessageCanvas>

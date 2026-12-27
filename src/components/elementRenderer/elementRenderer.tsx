@@ -1,6 +1,7 @@
 import Typography from '@mui/material/Typography'
 import React, { useMemo } from 'react'
 
+import { isReplyMessage } from '../helper'
 import {
   type ComponentMap,
   type Message,
@@ -10,6 +11,9 @@ import {
   type WebSocketClient,
 } from '../types'
 
+/** The format a layout is shown under, once the `update` prefix is removed. */
+export const LAYOUT_FORMAT = 'LayoutFormat'
+
 export interface ElementRendererProps {
   sender?: Sender
   ws?: WebSocketClient
@@ -17,7 +21,7 @@ export interface ElementRendererProps {
   supportedElements: ComponentMap
 }
 
-interface ResolvedUpdates {
+export interface ResolvedUpdates {
   baseData: MessageData
   updateType?: UpdateType
   updatedData?: MessageData[]
@@ -28,12 +32,24 @@ interface ResolvedUpdates {
  * - `Replace`: `updatedData` holds a single entry which replaces the original data.
  * - `Append`: every entry in `updatedData` is appended to the original data.
  *
+ * Replies in the group are skipped: they are not updates.
  * Anything before the last replace is discarded. If appends follow that replace, the replacement becomes
  * the base data and only the appends after it are passed as `updatedData`.
  */
 function resolveUpdates(messages: Message[]): ResolvedUpdates {
   const rootData = messages[0].data
-  const updates = messages.slice(1).map((message) => message.data)
+  const updates = messages
+    .slice(1)
+    .filter((message) => !isReplyMessage(message))
+    .map((message) => message.data)
+  return resolveDataUpdates(rootData, updates)
+}
+
+/** The same as `resolveUpdates`, for data that didn't arrive as whole messages, such as a part of a layout. */
+export function resolveDataUpdates(
+  rootData: MessageData,
+  updates: MessageData[]
+): ResolvedUpdates {
   if (updates.length === 0) {
     return { baseData: rootData }
   }
@@ -70,6 +86,17 @@ const ElementRenderer = (props: ElementRendererProps) => {
   )
 
   const msgFormat = rootMessage.format.replace(/^update/, '')
+
+  // A layout applies updates and replies to its own parts, so it gets the group as it arrived.
+  if (msgFormat === LAYOUT_FORMAT && props.supportedElements[msgFormat]) {
+    return React.createElement(props.supportedElements[msgFormat], {
+      sender: props.sender,
+      ws: props.ws,
+      conversationId: rootMessage.conversationId,
+      messages: props.messages,
+      supportedElements: props.supportedElements,
+    })
+  }
 
   const MaybeElement = props.supportedElements[msgFormat]
   return (

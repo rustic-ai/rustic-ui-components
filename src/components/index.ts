@@ -7,6 +7,7 @@ import Image from './image/image'
 import MultimodalInput from './input/multimodal/multimodalInput/multimodalInput'
 import Uploader from './input/multimodal/uploader/uploader'
 import TextInput from './input/textInput/textInput'
+import Layout from './layout/layout'
 import OpenLayersMap from './map/openLayersMap'
 import MarkedMarkdown from './markdown/markedMarkdown'
 import Sound from './media/audio/sound'
@@ -42,6 +43,7 @@ export {
   FCCalendar,
   Icon,
   Image,
+  Layout,
   MarkedMarkdown,
   MermaidViz,
   MessageArchive,
